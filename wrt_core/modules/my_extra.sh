@@ -51,8 +51,25 @@ fix_guest_wifi_dnsmasq_dep() {
     fi
 }
 
+# OpenClash 的 INCLUDE_CORE 下载内核那段写在 Build/Compile 里，OpenWrt 会把它展开两次，
+# 作者写的 $$CORE_ARCH 第一次变成 $CORE_ARCH、第二次 $C 被吃掉成了 ORE_ARCH，下载地址 404。
+# 改成 $$$$CORE_ARCH（已经是 $$$$ 的不动，作者修了以后这里自动不起作用）。
+fix_openclash_core_arch() {
+    local makefile_path="$1/Makefile"
+
+    if [ ! -f "$makefile_path" ]; then
+        echo "错误：luci-app-openclash Makefile 不存在：$makefile_path" >&2
+        return 1
+    fi
+    if grep -qE '(^|[^$])\$\$CORE_ARCH' "$makefile_path"; then
+        sed -i -E 's/(^|[^$])\$\$CORE_ARCH/\1$$$$CORE_ARCH/g' "$makefile_path"
+        echo "已修正 OpenClash Makefile 里内核架构变量的转义（\$\$CORE_ARCH → \$\$\$\$CORE_ARCH）。"
+    fi
+}
+
 my_extra_fix_packages() {
     local custom_feed_dir="$1"
     fix_gecoosac_license_copy "$custom_feed_dir/gecoosac" &&
-        fix_guest_wifi_dnsmasq_dep "$custom_feed_dir/luci-app-guest-wifi-js"
+        fix_guest_wifi_dnsmasq_dep "$custom_feed_dir/luci-app-guest-wifi-js" &&
+        fix_openclash_core_arch "$custom_feed_dir/luci-app-openclash"
 }

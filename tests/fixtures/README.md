@@ -52,3 +52,11 @@ against `pbr 1.2.4-2` (where the Netflix user include moved to `.uc`).
 blob `e309e46b452b9a06c6c8607fb9c8d2828a441991` (2026-12-21).
 Only trailing whitespace on a blank line was removed. Run `bash tests/oaf.sh`
 to exercise the default configuration and service startup without a router.
+
+## OpenClash INCLUDE_CORE (my_extra.sh)
+
+`openclash.Makefile` comes from `vernesong/OpenClash` branch `dev`, commit
+`e3efce5` (0.48.025, 2026-12-21), `luci-app-openclash/Makefile`, blob
+`4feaf95688b692c52debb66e16af049496c7fd50`. Unchanged. Run `bash tests/my_extra.sh` (set `MAKE_BIN` if
+`make` is not on PATH) to check the core download URL survives the double
+expansion of `Build/Compile`.
