@@ -59,3 +59,11 @@ to exercise the default configuration and service startup without a router.
 `4feaf95688b692c52debb66e16af049496c7fd50`. Unchanged. Run `bash tests/my_extra.sh` (set `MAKE_BIN` if
 `make` is not on PATH) to check the core download URL survives the double
 expansion of `Build/Compile`.
+
+## netspeedtest Python deps (my_extra.sh)
+
+`netspeedtest.Makefile` comes from `sirpdboy/netspeedtest` branch `main`, commit
+`0c936e9` (5.2.1, 2026-03-29), `luci-app-netspeedtest/Makefile`, blob
+`c881b94bac9aca9fd0673e05193e3ef7d8443445`. Unchanged. `tests/my_extra.sh`
+checks that dependencies missing from the packages feed are dropped and the
+rest are kept.

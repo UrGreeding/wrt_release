@@ -44,3 +44,33 @@ before=$(cat "$oc_dir/Makefile")
 fix_openclash_core_arch "$oc_dir" >/dev/null
 [[ "$(cat "$oc_dir/Makefile")" == "$before" ]] || { echo "FAIL: 重复修补改动了 Makefile" >&2; exit 1; }
 echo "PASS: OpenClash INCLUDE_CORE 内核下载地址经两次展开后是 clash-linux-arm64，重复修补不再改动"
+
+# netspeedtest：packages 里没有的 Python 依赖要去掉，有的不动。
+ns_dir="$WORK/luci-app-netspeedtest"
+new_pkgs="$WORK/packages-new"   # 新版：pkg-resources 没了，email 并进 urllib
+old_pkgs="$WORK/packages-old"   # 旧版：两个都有
+mkdir -p "$ns_dir" "$new_pkgs/lang/python/python3/files" "$old_pkgs/lang/python/python3/files" "$old_pkgs/lang/python/python-setuptools"
+printf 'define Package/python3-urllib\nendef\n' >"$new_pkgs/lang/python/python3/files/python3-package-urllib.mk"
+printf 'define Package/python3-email\nendef\n' >"$old_pkgs/lang/python/python3/files/python3-package-email.mk"
+printf 'define Package/python3-pkg-resources\n$(call Package/python-setuptools/Default)\nendef\n' >"$old_pkgs/lang/python/python-setuptools/Makefile"
+
+deps_of() { sed -n '/^LUCI_DEPENDS:=/,/^LUCI_PKGARCH/p' "$1/Makefile"; }
+
+cp "$ROOT/tests/fixtures/netspeedtest.Makefile" "$ns_dir/Makefile"
+fix_netspeedtest_python_deps "$ns_dir" "$new_pkgs" >/dev/null
+deps=$(deps_of "$ns_dir")
+for gone in python3-pkg-resources python3-email; do
+    grep -q "+$gone" <<<"$deps" && { echo "FAIL: 新版 packages 下 netspeedtest 还依赖 $gone" >&2; exit 1; }
+done
+for kept in python3-light python3-xml python3-urllib python3-codecs python3-openssl jq ookla-speedtest homebox; do
+    grep -q "+$kept" <<<"$deps" || { echo "FAIL: netspeedtest 的依赖 $kept 被误删" >&2; exit 1; }
+done
+grep -q 'iperf3-ssl),+iperf3-ssl,+iperf3)' <<<"$deps" || { echo "FAIL: iperf3 那段依赖被改坏" >&2; exit 1; }
+before=$(cat "$ns_dir/Makefile")
+fix_netspeedtest_python_deps "$ns_dir" "$new_pkgs" >/dev/null
+[[ "$(cat "$ns_dir/Makefile")" == "$before" ]] || { echo "FAIL: 重复修补改动了 netspeedtest Makefile" >&2; exit 1; }
+
+cp "$ROOT/tests/fixtures/netspeedtest.Makefile" "$ns_dir/Makefile"
+fix_netspeedtest_python_deps "$ns_dir" "$old_pkgs" >/dev/null
+cmp -s "$ROOT/tests/fixtures/netspeedtest.Makefile" "$ns_dir/Makefile" || { echo "FAIL: 旧版 packages 里依赖都在，netspeedtest Makefile 不该改" >&2; exit 1; }
+echo "PASS: netspeedtest 只去掉 packages 里没有的 Python 依赖，其余依赖和旧版源码不受影响"

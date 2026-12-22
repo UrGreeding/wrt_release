@@ -67,9 +67,34 @@ fix_openclash_core_arch() {
     fi
 }
 
+# netspeedtest 依赖 python3-pkg-resources、python3-email。新版 packages 里两个都没了：
+# pkg_resources 随 setuptools 移除（它的脚本也没用到），python3-email 并进了 python3-urllib（它本来就依赖）。
+# 依赖不存在时 opkg 装不上，整个固件打包失败；所以只去掉 packages 里找不到的那几个，旧版源码不受影响。
+fix_netspeedtest_python_deps() {
+    local makefile_path="$1/Makefile"
+    local packages_dir="${2:-feeds/packages}"
+    local dep
+
+    if [ ! -f "$makefile_path" ]; then
+        echo "错误：luci-app-netspeedtest Makefile 不存在：$makefile_path" >&2
+        return 1
+    fi
+    if [ ! -d "$packages_dir" ]; then
+        echo "错误：找不到 packages 源码目录：$packages_dir" >&2
+        return 1
+    fi
+    for dep in python3-pkg-resources python3-email; do
+        grep -qE "\+${dep}([[:space:]\\]|$)" "$makefile_path" || continue
+        grep -rqsE "^define Package/${dep}([/[:space:]]|$)" "$packages_dir" && continue
+        sed -i -E "s/[[:space:]]*\+${dep}([[:space:]\\]|$)/\1/" "$makefile_path"
+        echo "已去掉 luci-app-netspeedtest 对 ${dep} 的依赖（packages 里没有这个包）。"
+    done
+}
+
 my_extra_fix_packages() {
     local custom_feed_dir="$1"
     fix_gecoosac_license_copy "$custom_feed_dir/gecoosac" &&
         fix_guest_wifi_dnsmasq_dep "$custom_feed_dir/luci-app-guest-wifi-js" &&
-        fix_openclash_core_arch "$custom_feed_dir/luci-app-openclash"
+        fix_openclash_core_arch "$custom_feed_dir/luci-app-openclash" &&
+        fix_netspeedtest_python_deps "$custom_feed_dir/luci-app-netspeedtest"
 }
