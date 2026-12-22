@@ -21,8 +21,7 @@ These fixtures are immutable upstream inputs for the VIKINGYFY `owrt` source
 isolation and zero-fuzz patch tests.
 
 - Source: `VIKINGYFY/immortalwrt` branch `owrt`, commit
-  `5acc510f0dd237b2ab7de4b4de125deffa3c1feb` (mac80211.uc last changed in
-  `44495a9`, 2026-12-19).
+  `734063f4543ac9dff62f2592839f16a2b060e65d`.
 - `vikingyfy-owrt-mac80211.uc`:
   `package/network/config/wifi-scripts/files/lib/wifi/mac80211.uc`,
   blob `d9d90fd4638eb1fe5cb9e8c82e24d90b2b284f52`.
