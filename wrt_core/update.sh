@@ -28,7 +28,8 @@ FEEDS_CONF="feeds.conf.default"
 GOLANG_REPO="https://github.com/sbwml/packages_lang_golang"
 GOLANG_BRANCH="27.x"
 THEME_SET="vantage"
-LAN_ADDR="192.168.1.1"
+# 机型 ini 里写了 LAN_ADDR 就用它（build.sh 传进来），没写用默认。
+LAN_ADDR="${LAN_ADDR:-192.168.1.1}"
 
 
 # 按静态职责加载模块，执行顺序仍由本脚本统一控制。

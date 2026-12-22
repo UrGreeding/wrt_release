@@ -1,22 +1,22 @@
 #!/usr/bin/env bash
-# 自己加的插件（兆能 M2 用）：来源、必须拉到的目录、拉完后的修补。
+# 自己加的插件（兆能 M2、红米 AX6 共用）：来源、必须拉到的目录、拉完后的修补。
 # 放在单独文件里，跟原版对齐时 custom_feed.sh 只多几行挂接，冲突最少。
-# 要不要编进固件由 deconfig/common/zn_m2_custom.config 决定，这里只负责把源码拉进 custom_feed。
+# 要不要编进固件由 deconfig/common/zn_m2_custom.config、redmi_ax6_custom.config 各自决定，这里只负责把源码拉进 custom_feed。
 
 # 来源，格式同 custom_feed.sh：标签|仓库|分支|要拉的目录
-m2_extra_feed_sources() {
+my_extra_feed_sources() {
     printf '%s\n' \
         "vernesong/OpenClash|https://github.com/vernesong/OpenClash.git|dev|luci-app-openclash" \
         "laipeng668/luci-app-gecoosac|https://github.com/laipeng668/luci-app-gecoosac.git|main|gecoosac luci-app-gecoosac" \
         "danchexiaoyang/luci-app-onliner|https://github.com/danchexiaoyang/luci-app-onliner.git|main|luci-app-onliner" \
         "brvphoenix/luci-app-wrtbwmon|https://github.com/brvphoenix/luci-app-wrtbwmon.git|master|luci-app-wrtbwmon" \
-        "kenzok8/small-package (M2)|https://github.com/kenzok8/small-package.git||wrtbwmon luci-app-packet-capture" \
+        "kenzok8/small-package (my)|https://github.com/kenzok8/small-package.git||wrtbwmon luci-app-packet-capture" \
         "sirpdboy/luci-app-timecontrol|https://github.com/sirpdboy/luci-app-timecontrol.git|main|luci-app-timecontrol" \
         "sirpdboy/netspeedtest|https://github.com/sirpdboy/netspeedtest.git|main|luci-app-netspeedtest homebox ookla-speedtest" \
         "4IceG/luci-app-guest-wifi-js|https://github.com/4IceG/luci-app-guest-wifi-js.git|main|luci-app-guest-wifi-js"
 }
 
-m2_extra_required_dirs() {
+my_extra_required_dirs() {
     printf '%s\n' \
         luci-app-openclash gecoosac luci-app-gecoosac luci-app-onliner \
         luci-app-wrtbwmon wrtbwmon luci-app-packet-capture luci-app-timecontrol \
@@ -51,7 +51,7 @@ fix_guest_wifi_dnsmasq_dep() {
     fi
 }
 
-m2_extra_fix_packages() {
+my_extra_fix_packages() {
     local custom_feed_dir="$1"
     fix_gecoosac_license_copy "$custom_feed_dir/gecoosac" &&
         fix_guest_wifi_dnsmasq_dep "$custom_feed_dir/luci-app-guest-wifi-js"

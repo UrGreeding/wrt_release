@@ -1,8 +1,8 @@
 #!/usr/bin/env bash
 # custom_feed 准备、注册和路径辅助。
 
-# 自己加的插件（M2）
-source "$(dirname "${BASH_SOURCE[0]}")/m2_extra.sh"
+# 自己加的插件（M2、AX6 共用）
+source "$(dirname "${BASH_SOURCE[0]}")/my_extra.sh"
 
 get_custom_feed_name() {
     printf '%s\n' "custom_feed"
@@ -100,7 +100,7 @@ install_custom_feed() {
         luci-app-emmc-health luci-app-airoha-npu luci-app-usteer-plus
     )
     # shellcheck disable=SC2207
-    required_feed_dirs+=($(m2_extra_required_dirs))
+    required_feed_dirs+=($(my_extra_required_dirs))
     local custom_feed_sources=()
     local missing_feed_dirs=()
     local source_entry
@@ -128,7 +128,7 @@ install_custom_feed() {
     )
     while IFS= read -r source_entry; do
         custom_feed_sources+=("$source_entry")
-    done < <(m2_extra_feed_sources)
+    done < <(my_extra_feed_sources)
 
     feeds_path=$(get_feeds_path)
     custom_feed_name=$(get_custom_feed_name)
@@ -186,7 +186,7 @@ install_custom_feed() {
         return 1
     fi
 
-    if ! m2_extra_fix_packages "$custom_feed_dir"; then
+    if ! my_extra_fix_packages "$custom_feed_dir"; then
         rm -rf "$custom_feed_dir"
         return 1
     fi

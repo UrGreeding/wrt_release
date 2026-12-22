@@ -5,7 +5,7 @@ on:
     workflows:
       - Build WRT
       - Release WRT
-      - Release M2
+      - Release Router
     types:
       - completed
 
