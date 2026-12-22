@@ -6,10 +6,13 @@ imm-798x-23/
 imm-mt798x/
 imm-nss/
 imm-x64/
+imm-mt7621/
 lede/
 libwrt/
 immortalwrt/
 airoha-wrt/
+ponwrt/
+zwrt/
 compilecfg/test.ini
 deconfig/test.config
 *.swp
@@ -32,3 +35,4 @@ wrt_core/deconfig/test.config
 .taskmaster/
 .sisyphus/
 AGENTS.md
+.omo/
