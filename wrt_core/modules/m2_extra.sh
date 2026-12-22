@@ -1,0 +1,58 @@
+#!/usr/bin/env bash
+# 自己加的插件（兆能 M2 用）：来源、必须拉到的目录、拉完后的修补。
+# 放在单独文件里，跟原版对齐时 custom_feed.sh 只多几行挂接，冲突最少。
+# 要不要编进固件由 deconfig/common/zn_m2_custom.config 决定，这里只负责把源码拉进 custom_feed。
+
+# 来源，格式同 custom_feed.sh：标签|仓库|分支|要拉的目录
+m2_extra_feed_sources() {
+    printf '%s\n' \
+        "vernesong/OpenClash|https://github.com/vernesong/OpenClash.git|dev|luci-app-openclash" \
+        "laipeng668/luci-app-gecoosac|https://github.com/laipeng668/luci-app-gecoosac.git|main|gecoosac luci-app-gecoosac" \
+        "danchexiaoyang/luci-app-onliner|https://github.com/danchexiaoyang/luci-app-onliner.git|main|luci-app-onliner" \
+        "brvphoenix/luci-app-wrtbwmon|https://github.com/brvphoenix/luci-app-wrtbwmon.git|master|luci-app-wrtbwmon" \
+        "kenzok8/small-package (M2)|https://github.com/kenzok8/small-package.git||wrtbwmon luci-app-packet-capture" \
+        "sirpdboy/luci-app-timecontrol|https://github.com/sirpdboy/luci-app-timecontrol.git|main|luci-app-timecontrol" \
+        "sirpdboy/netspeedtest|https://github.com/sirpdboy/netspeedtest.git|main|luci-app-netspeedtest homebox ookla-speedtest" \
+        "4IceG/luci-app-guest-wifi-js|https://github.com/4IceG/luci-app-guest-wifi-js.git|main|luci-app-guest-wifi-js"
+}
+
+m2_extra_required_dirs() {
+    printf '%s\n' \
+        luci-app-openclash gecoosac luci-app-gecoosac luci-app-onliner \
+        luci-app-wrtbwmon wrtbwmon luci-app-packet-capture luci-app-timecontrol \
+        luci-app-netspeedtest homebox ookla-speedtest luci-app-guest-wifi-js
+}
+
+# gecoosac 的 Build/Prepare 会复制仓库根目录的 ../LICENSE，只拉包目录时没有这个文件。
+fix_gecoosac_license_copy() {
+    local makefile_path="$1/Makefile"
+
+    if [ ! -f "$makefile_path" ]; then
+        echo "错误：gecoosac Makefile 不存在：$makefile_path" >&2
+        return 1
+    fi
+    if grep -q '\.\./LICENSE' "$makefile_path"; then
+        sed -i '/\.\.\/LICENSE/d' "$makefile_path"
+        echo "已移除 gecoosac Makefile 对仓库根目录 LICENSE 的引用。"
+    fi
+}
+
+# guest-wifi-js 依赖 +dnsmasq，固件用的是 dnsmasq-full，两个装在一起会冲突。
+fix_guest_wifi_dnsmasq_dep() {
+    local makefile_path="$1/Makefile"
+
+    if [ ! -f "$makefile_path" ]; then
+        echo "错误：luci-app-guest-wifi-js Makefile 不存在：$makefile_path" >&2
+        return 1
+    fi
+    if grep -qE '^[[:space:]]*LUCI_DEPENDS:=.*\+dnsmasq([[:space:]]|$)' "$makefile_path"; then
+        sed -i -E '/^[[:space:]]*LUCI_DEPENDS:=/ s/\+dnsmasq([[:space:]]|$)/+dnsmasq-full\1/' "$makefile_path"
+        echo "已把 luci-app-guest-wifi-js 的 dnsmasq 依赖改成 dnsmasq-full。"
+    fi
+}
+
+m2_extra_fix_packages() {
+    local custom_feed_dir="$1"
+    fix_gecoosac_license_copy "$custom_feed_dir/gecoosac" &&
+        fix_guest_wifi_dnsmasq_dep "$custom_feed_dir/luci-app-guest-wifi-js"
+}

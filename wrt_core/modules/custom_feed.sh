@@ -1,6 +1,9 @@
 #!/usr/bin/env bash
 # custom_feed 准备、注册和路径辅助。
 
+# 自己加的插件（M2）
+source "$(dirname "${BASH_SOURCE[0]}")/m2_extra.sh"
+
 get_custom_feed_name() {
     printf '%s\n' "custom_feed"
 }
@@ -44,22 +47,6 @@ fix_emmc_health_luci_js_deps() {
     if grep -q "luci-js-deps" "$makefile_path"; then
         sed -i '/^[[:space:]]*DEPENDS:=/ s/[[:space:]]*+luci-js-deps//g' "$makefile_path"
         echo "已移除 luci-app-emmc-health 的 luci-js-deps 兼容性依赖。"
-    fi
-}
-
-fix_gecoosac_license_copy() {
-    local package_dir="$1"
-    local makefile_path="$package_dir/Makefile"
-
-    if [ ! -f "$makefile_path" ]; then
-        echo "错误：gecoosac Makefile 不存在：$makefile_path" >&2
-        return 1
-    fi
-
-    # 只同步了包目录，仓库根目录的 LICENSE 不在，去掉 Build/Prepare 里对 ../LICENSE 的复制。
-    if grep -q '\.\./LICENSE' "$makefile_path"; then
-        sed -i '/\.\.\/LICENSE/d' "$makefile_path"
-        echo "已移除 gecoosac Makefile 对仓库根目录 LICENSE 的引用。"
     fi
 }
 
@@ -111,8 +98,9 @@ install_custom_feed() {
         luci-app-passwall
         oaf open-app-filter luci-app-oaf lucky luci-app-lucky luci-app-easytier
         luci-app-emmc-health luci-app-airoha-npu luci-app-usteer-plus
-        gecoosac luci-app-gecoosac
     )
+    # shellcheck disable=SC2207
+    required_feed_dirs+=($(m2_extra_required_dirs))
     local custom_feed_sources=()
     local missing_feed_dirs=()
     local source_entry
@@ -137,8 +125,10 @@ install_custom_feed() {
         "huchd0/luci-app-netwiz|https://github.com/huchd0/luci-app-netwiz.git|master|luci-app-netwiz"
         "sbwml/luci-app-mosdns|https://github.com/sbwml/luci-app-mosdns.git|v5|mosdns luci-app-mosdns geo2txt"
         "Openwrt-Passwall/openwrt-passwall|https://github.com/Openwrt-Passwall/openwrt-passwall.git|main|luci-app-passwall"
-        "laipeng668/luci-app-gecoosac|https://github.com/laipeng668/luci-app-gecoosac.git|main|gecoosac luci-app-gecoosac"
     )
+    while IFS= read -r source_entry; do
+        custom_feed_sources+=("$source_entry")
+    done < <(m2_extra_feed_sources)
 
     feeds_path=$(get_feeds_path)
     custom_feed_name=$(get_custom_feed_name)
@@ -196,7 +186,7 @@ install_custom_feed() {
         return 1
     fi
 
-    if ! fix_gecoosac_license_copy "$custom_feed_dir/gecoosac"; then
+    if ! m2_extra_fix_packages "$custom_feed_dir"; then
         rm -rf "$custom_feed_dir"
         return 1
     fi
