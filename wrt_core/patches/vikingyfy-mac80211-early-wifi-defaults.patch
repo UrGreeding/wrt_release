@@ -1,17 +1,17 @@
 --- a/package/network/config/wifi-scripts/files/lib/wifi/mac80211.uc
 +++ b/package/network/config/wifi-scripts/files/lib/wifi/mac80211.uc
-@@ -65,7 +65,7 @@
+@@ -64,7 +64,7 @@
+ 	let provision_country = provision_country_get();
  	let live_plan = stat('/usr/share/schema/wireless.wifi-device.json');
  
- 	let idx = 0;
 -	let commit;
 +	let created = [];
  
  	let path = '/etc/config/wireless';
  	let cfg = uci.cursor();
-@@ -205,11 +205,11 @@
- 				key: defaults?.key || (ap_defaults && preset ? preset.key : '12345678'), disabled: needs_country ? '1' : '0'
- 			});
+@@ -250,11 +250,11 @@
+ 				}
+ 			}
  			config[name] = {};
 -			commit = true;
 +			push(created, name);
@@ -23,7 +23,7 @@
  		let previously_pending = stat(notify_file);
  		if (!previously_pending && !open(notify_file, 'a')?.close())
  			die('Cannot record pending wireless configuration notification');
-@@ -218,6 +218,11 @@
+@@ -263,6 +263,11 @@
  				unlink(notify_file);
  			die('Cannot commit newly discovered radios');
  		}
