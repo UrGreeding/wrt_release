@@ -280,3 +280,18 @@ jobs:
             ./packages_*.tar.gz
           fail_on_unmatched_files: true
           body_path: ./release_body.txt
+
+      # 只留每个机型最新的一版：删掉同机型的旧发布和标签（用户 2026-12-23 定）
+      - name: Prune Old Releases
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          KEEP_TAG: ${{ env.BUILD_DATE }}_${{ matrix.model }}
+          MODEL: ${{ matrix.model }}
+        run: |
+          gh api --paginate "repos/${GITHUB_REPOSITORY}/releases?per_page=100" --jq '.[] | "\(.id) \(.tag_name)"' |
+          while read -r id tag; do
+            [[ "$tag" == *"_${MODEL}" && "$tag" != "$KEEP_TAG" ]] || continue
+            echo "删除旧发布 $tag"
+            gh api -X DELETE "repos/${GITHUB_REPOSITORY}/releases/$id" || true
+            gh api -X DELETE "repos/${GITHUB_REPOSITORY}/git/refs/tags/$tag" || true
+          done
