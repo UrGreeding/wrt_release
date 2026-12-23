@@ -117,6 +117,25 @@ flatten_ap_modem_dir() {
     fi
 }
 
+# 在线设备（luci-app-onliner）：IP 一栏原来把 IPv4、IPv6 全叠在一起，一台手机常有两三个很长的 IPv6，
+# 手机上把表格撑出屏幕。改成只显示 IPv4，IPv6 收进可以点开的“IPv6 (n)”；页面每 5 秒重画一次表格，
+# 点开的那几台重画后还是点开的。表头“IPv4地址”改成“IP地址”。
+fix_onliner_ipv6() {
+    local f="$1/luasrc/view/onliner/onliner.htm"
+    [[ -f "$f" ]] || { echo "错误：onliner 页面不存在：$f" >&2; return 1; }
+    grep -q 'onliner-v6' "$f" && return 0
+    if ! grep -q 'info.onlines\[i\].ipaddr.split("/").join("<br>");' "$f" || ! grep -q '/\* clear all rows \*/' "$f" || ! grep -q '<%:IPv4地址%>' "$f"; then
+        echo "错误：onliner 页面和预期的不一样，没法改 IPv6 的显示：$f" >&2
+        return 1
+    fi
+    sed -i \
+        -e 's#/\* clear all rows \*/#var open6 = {};\n\t\t\t\tArray.prototype.forEach.call(ls.querySelectorAll("details.onliner-v6[open]"), function(d) { open6[d.getAttribute("data-mac")] = true; });\n\t\t\t\t/* clear all rows */#' \
+        -e 's#tr.insertCell(-1).innerHTML = info.onlines\[i\].ipaddr.split("/").join("<br>");#var mac = info.onlines[i].macaddr, ips = info.onlines[i].ipaddr.split("/"), v4 = [], v6 = [];\n\t\t\t\t\tfor (var k = 0; k < ips.length; k++) (ips[k].indexOf(":") < 0 ? v4 : v6).push(ips[k]);\n\t\t\t\t\ttr.insertCell(-1).innerHTML = (v4.join("<br>") || "-") + (v6.length ? "<details class=onliner-v6 data-mac=" + mac + (open6[mac] ? " open" : "") + "><summary>IPv6 (" + v6.length + ")</summary>" + v6.join("<br>") + "</details>" : "");#' \
+        -e 's#<%:IPv4地址%>#<%:IP地址%>#' "$f"
+    grep -q 'onliner-v6' "$f" && grep -q '<%:IP地址%>' "$f" || { echo "错误：onliner 的 IPv6 修补没改上：$f" >&2; return 1; }
+    echo "已把在线设备页的 IPv6 收起来。"
+}
+
 # 刷机后第一次开机：把真正的编译时间写进系统信息（OPENWRT_BUILD_DATE，后台和 Vantage 显示的“编译日期”），
 # 再把软件包清单的时间改成现在。OpenWrt 编出来的文件时间都是源码最后一次提交的时间，同一份源码哪天编都一样，
 # 而 LuCI 给界面文件加的版本号（luci.js?v=…）就是“LuCI 版本 + 软件包清单的时间”，不改的话刷了新固件浏览器还用旧的缓存。
@@ -146,5 +165,6 @@ my_extra_fix_packages() {
         fix_guest_wifi_dnsmasq_dep "$custom_feed_dir/luci-app-guest-wifi-js" &&
         fix_openclash_core_arch "$custom_feed_dir/luci-app-openclash" &&
         fix_netspeedtest_python_deps "$custom_feed_dir/luci-app-netspeedtest" &&
+        fix_onliner_ipv6 "$custom_feed_dir/luci-app-onliner" &&
         add_build_stamp "${BUILD_DIR:?}"
 }

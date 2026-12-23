@@ -106,3 +106,45 @@ age=$(( $(date +%s) - $(date -r "$WORK/root/usr/lib/opkg/status" +%s) ))
 [[ ! -e "$WORK/root/lib/apk/db/installed" ]] || { echo "FAIL: 没有 apk 的固件上不该新建 apk 清单" >&2; exit 1; }
 if add_build_stamp "$WORK/nowhere" 1 2>/dev/null; then echo "FAIL: 编译目录不对时应该报错" >&2; exit 1; fi
 echo "PASS: 编译时间写进 os-release，软件包清单时间刷新，没有 apk 时不乱建文件"
+
+# 在线设备：IPv6 收进“IPv6 (n)”，点开的重画后还开着，表头改成“IP地址”；改完的脚本语法没坏。
+onl="$WORK/onliner/luasrc/view/onliner"
+mkdir -p "$onl"
+cat >"$onl/onliner.htm" <<'HTM'
+<script type="text/javascript">//<![CDATA[
+	XHR.poll(5, '<%=REQUEST_URI%>', { status: 1 },
+		function(x, info)
+		{
+			var ls = document.getElementById('online_status_table');
+			if (ls)
+			{
+				/* clear all rows */
+				while( ls.rows.length > 1 )
+					ls.rows[0].parentNode.deleteRow(1);
+
+				for( var i = 0; i < info.onlines.length; i++ )
+				{
+					var tr = ls.rows[0].parentNode.insertRow(-1);
+					tr.insertCell(-1).innerHTML = info.onlines[i].hostname ? info.onlines[i].hostname : '?';
+					tr.insertCell(-1).innerHTML = info.onlines[i].ipaddr.split("/").join("<br>");
+					tr.insertCell(-1).innerHTML = info.onlines[i].macaddr;
+				}
+			}
+		}
+	);
+//]]></script>
+<th class="cbi-section-table-cell"><%:IPv4地址%></th>
+HTM
+fix_onliner_ipv6 "$WORK/onliner" >/dev/null || { echo "FAIL: onliner 修补出错" >&2; exit 1; }
+f="$onl/onliner.htm"
+grep -q 'details class=onliner-v6' "$f" && grep -q 'open6\[mac\]' "$f" && grep -q '<%:IP地址%>' "$f" && ! grep -q 'IPv4地址' "$f" ||
+    { echo "FAIL: onliner 没改成 IPv6 收起 / 表头没改" >&2; exit 1; }
+cp "$f" "$WORK/onliner-once.htm"
+fix_onliner_ipv6 "$WORK/onliner" >/dev/null && cmp -s "$f" "$WORK/onliner-once.htm" || { echo "FAIL: 重复修补 onliner 改了第二次" >&2; exit 1; }
+if command -v node >/dev/null; then
+    sed -n '/CDATA\[/,/\]\]>/p' "$f" | sed '1d;$d; s#<%=REQUEST_URI%>##' >"$WORK/onliner.js"
+    node --check "$WORK/onliner.js" || { echo "FAIL: 改完的 onliner 脚本语法坏了" >&2; exit 1; }
+fi
+echo 'something else' >"$f"
+if fix_onliner_ipv6 "$WORK/onliner" 2>/dev/null; then echo "FAIL: onliner 页面和预期不一样时应该报错" >&2; exit 1; fi
+echo "PASS: 在线设备的 IPv6 收起来，点开的重画后还开着，重复修补不出错，页面变了会报错"
