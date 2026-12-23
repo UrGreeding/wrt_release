@@ -117,11 +117,34 @@ flatten_ap_modem_dir() {
     fi
 }
 
+# 刷机后第一次开机：把真正的编译时间写进系统信息（OPENWRT_BUILD_DATE，后台和 Vantage 显示的“编译日期”），
+# 再把软件包清单的时间改成现在。OpenWrt 编出来的文件时间都是源码最后一次提交的时间，同一份源码哪天编都一样，
+# 而 LuCI 给界面文件加的版本号（luci.js?v=…）就是“LuCI 版本 + 软件包清单的时间”，不改的话刷了新固件浏览器还用旧的缓存。
+# uci-defaults 每次刷机后跑一次，跑完自己删掉。
+add_build_stamp() {
+    local build_dir="$1" epoch="${2:-$(date +%s)}"
+    [[ -d "$build_dir/package/base-files/files" ]] || { echo "add_build_stamp: 找不到 $build_dir/package/base-files/files" >&2; return 1; }
+    [[ "$epoch" =~ ^[0-9]+$ ]] || { echo "add_build_stamp: 编译时间不对：$epoch" >&2; return 1; }
+    local f="$build_dir/package/base-files/files/etc/uci-defaults/995_build_stamp"
+    mkdir -p "$(dirname "$f")"
+    cat >"$f" <<STAMP
+#!/bin/sh
+# 由 wrt_core/modules/my_extra.sh 生成：编译时间 $(TZ=UTC-8 date -d "@$epoch" '+%Y-%m-%d %H:%M' 2>/dev/null || echo "$epoch")（北京时间）
+sed -i 's/^OPENWRT_BUILD_DATE=.*/OPENWRT_BUILD_DATE="$epoch"/' /usr/lib/os-release
+for db in /usr/lib/opkg/status /lib/apk/db/installed; do
+	[ -f "\$db" ] && touch "\$db"
+done
+exit 0
+STAMP
+    chmod 0544 "$f"
+}
+
 my_extra_fix_packages() {
     local custom_feed_dir="$1"
     flatten_ap_modem_dir "$custom_feed_dir" &&
         fix_gecoosac_license_copy "$custom_feed_dir/gecoosac" &&
         fix_guest_wifi_dnsmasq_dep "$custom_feed_dir/luci-app-guest-wifi-js" &&
         fix_openclash_core_arch "$custom_feed_dir/luci-app-openclash" &&
-        fix_netspeedtest_python_deps "$custom_feed_dir/luci-app-netspeedtest"
+        fix_netspeedtest_python_deps "$custom_feed_dir/luci-app-netspeedtest" &&
+        add_build_stamp "${BUILD_DIR:?}"
 }

@@ -86,3 +86,23 @@ flatten_ap_modem_dir "$feed" >/dev/null || { echo "FAIL: 重复修补 luci-app-a
 rm -rf "$feed/luci-app-ap-modem"
 if flatten_ap_modem_dir "$feed" 2>/dev/null; then echo "FAIL: luci-app-ap-modem 不存在时应该报错" >&2; exit 1; fi
 echo "PASS: luci-app-ap-modem 挪到 feed 顶层，重复修补不出错，缺失时报错"
+
+# 编译时间：刷机后第一次开机写进系统信息，并刷新软件包清单的时间（浏览器才会换新界面文件）。
+bd="$WORK/build"
+mkdir -p "$bd/package/base-files/files" "$WORK/root/usr/lib/opkg"
+add_build_stamp "$bd" 1797950000 >/dev/null
+stamp="$bd/package/base-files/files/etc/uci-defaults/995_build_stamp"
+[[ -f "$stamp" ]] || { echo "FAIL: 没生成 995_build_stamp" >&2; exit 1; }
+printf 'NAME="LibWrt"\nOPENWRT_BUILD_DATE="1797347403"\nOPENWRT_ARCH="aarch64"\n' >"$WORK/root/usr/lib/os-release"
+echo 'Package: x' >"$WORK/root/usr/lib/opkg/status"
+touch -d '2026-12-15 15:10:03' "$WORK/root/usr/lib/opkg/status"
+# 在一个假的根目录里跑：把脚本里的绝对路径换成假根目录下的
+sed "s#/usr/lib/#$WORK/root/usr/lib/#g; s#/lib/apk/#$WORK/root/lib/apk/#g" "$stamp" >"$WORK/stamp.sh"
+sh "$WORK/stamp.sh" || { echo "FAIL: 995_build_stamp 运行出错" >&2; exit 1; }
+grep -qx 'OPENWRT_BUILD_DATE="1797950000"' "$WORK/root/usr/lib/os-release" || { echo "FAIL: 编译时间没写进 os-release" >&2; exit 1; }
+grep -qx 'OPENWRT_ARCH="aarch64"' "$WORK/root/usr/lib/os-release" || { echo "FAIL: os-release 其他内容被改了" >&2; exit 1; }
+age=$(( $(date +%s) - $(date -r "$WORK/root/usr/lib/opkg/status" +%s) ))
+(( age >= 0 && age < 60 )) || { echo "FAIL: 软件包清单的时间没刷新" >&2; exit 1; }
+[[ ! -e "$WORK/root/lib/apk/db/installed" ]] || { echo "FAIL: 没有 apk 的固件上不该新建 apk 清单" >&2; exit 1; }
+if add_build_stamp "$WORK/nowhere" 1 2>/dev/null; then echo "FAIL: 编译目录不对时应该报错" >&2; exit 1; fi
+echo "PASS: 编译时间写进 os-release，软件包清单时间刷新，没有 apk 时不乱建文件"
