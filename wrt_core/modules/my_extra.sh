@@ -3,6 +3,10 @@
 # 放在单独文件里，跟原版对齐时 custom_feed.sh 只多几行挂接，冲突最少。
 # 要不要编进固件由 deconfig/common/zn_m2_custom.config、redmi_ax6_custom.config 各自决定，这里只负责把源码拉进 custom_feed。
 
+# Vantage 主题用自己的 fork（米家设备图标、弹窗时背景不动；平时合并原作者 anothaDev 的更新）。
+# luci_fixes.sh 的 update_vantage 读这个变量，没设就用原作者的仓库。
+VANTAGE_REPO_URL="https://github.com/UrGreeding/luci-theme-vantage.git"
+
 # 来源，格式同 custom_feed.sh：标签|仓库|分支|要拉的目录
 my_extra_feed_sources() {
     printf '%s\n' \

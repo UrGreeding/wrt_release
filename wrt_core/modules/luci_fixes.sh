@@ -17,7 +17,7 @@ update_menu_location() {
 }
 
 update_vantage() {
-    local repo_url="https://github.com/anothaDev/luci-theme-vantage.git"
+    local repo_url="${VANTAGE_REPO_URL:-https://github.com/anothaDev/luci-theme-vantage.git}"
     local dst_theme_path="$BUILD_DIR/feeds/luci/themes/luci-theme-vantage"
     local dst_app_path="$BUILD_DIR/feeds/luci/applications/luci-app-vantage"
     local tmp_dir
