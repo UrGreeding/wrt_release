@@ -74,3 +74,15 @@ cp "$ROOT/tests/fixtures/netspeedtest.Makefile" "$ns_dir/Makefile"
 fix_netspeedtest_python_deps "$ns_dir" "$old_pkgs" >/dev/null
 cmp -s "$ROOT/tests/fixtures/netspeedtest.Makefile" "$ns_dir/Makefile" || { echo "FAIL: 旧版 packages 里依赖都在，netspeedtest Makefile 不该改" >&2; exit 1; }
 echo "PASS: netspeedtest 只去掉 packages 里没有的 Python 依赖，其余依赖和旧版源码不受影响"
+
+# 访问光猫插件在仓库 applications/ 下，要挪到 feed 顶层；重复修补不出错。
+feed="$WORK/feed"
+mkdir -p "$feed/applications/luci-app-ap-modem/root"
+echo 'include $(TOPDIR)/feeds/luci/luci.mk' >"$feed/applications/luci-app-ap-modem/Makefile"
+flatten_ap_modem_dir "$feed" >/dev/null
+[[ -f "$feed/luci-app-ap-modem/Makefile" && -d "$feed/luci-app-ap-modem/root" ]] || { echo "FAIL: luci-app-ap-modem 没挪到 feed 顶层" >&2; exit 1; }
+[[ ! -e "$feed/applications" ]] || { echo "FAIL: 空的 applications 目录没删" >&2; exit 1; }
+flatten_ap_modem_dir "$feed" >/dev/null || { echo "FAIL: 重复修补 luci-app-ap-modem 出错" >&2; exit 1; }
+rm -rf "$feed/luci-app-ap-modem"
+if flatten_ap_modem_dir "$feed" 2>/dev/null; then echo "FAIL: luci-app-ap-modem 不存在时应该报错" >&2; exit 1; fi
+echo "PASS: luci-app-ap-modem 挪到 feed 顶层，重复修补不出错，缺失时报错"

@@ -13,14 +13,15 @@ my_extra_feed_sources() {
         "kenzok8/small-package (my)|https://github.com/kenzok8/small-package.git||wrtbwmon luci-app-packet-capture" \
         "sirpdboy/luci-app-timecontrol|https://github.com/sirpdboy/luci-app-timecontrol.git|main|luci-app-timecontrol" \
         "sirpdboy/netspeedtest|https://github.com/sirpdboy/netspeedtest.git|main|luci-app-netspeedtest homebox ookla-speedtest" \
-        "4IceG/luci-app-guest-wifi-js|https://github.com/4IceG/luci-app-guest-wifi-js.git|main|luci-app-guest-wifi-js"
+        "4IceG/luci-app-guest-wifi-js|https://github.com/4IceG/luci-app-guest-wifi-js.git|main|luci-app-guest-wifi-js" \
+        "linkease/openwrt-app-actions|https://github.com/linkease/openwrt-app-actions.git|main|applications/luci-app-ap-modem"
 }
 
 my_extra_required_dirs() {
     printf '%s\n' \
         luci-app-openclash gecoosac luci-app-gecoosac luci-app-onliner \
         luci-app-wrtbwmon wrtbwmon luci-app-packet-capture luci-app-timecontrol \
-        luci-app-netspeedtest homebox ookla-speedtest luci-app-guest-wifi-js
+        luci-app-netspeedtest homebox ookla-speedtest luci-app-guest-wifi-js luci-app-ap-modem
 }
 
 # gecoosac 的 Build/Prepare 会复制仓库根目录的 ../LICENSE，只拉包目录时没有这个文件。
@@ -91,9 +92,31 @@ fix_netspeedtest_python_deps() {
     done
 }
 
+# 访问光猫（iStore 的 luci-app-ap-modem）在仓库的 applications/ 下，拉下来后挪到 feed 顶层，
+# 和其他插件一样一层目录。已经在顶层的（重复修补）不动。
+flatten_ap_modem_dir() {
+    local custom_feed_dir="$1"
+    local nested="$custom_feed_dir/applications/luci-app-ap-modem"
+    local target="$custom_feed_dir/luci-app-ap-modem"
+
+    if [ -d "$nested" ]; then
+        rm -rf "$target" && mv "$nested" "$target" || {
+            echo "错误：无法把 luci-app-ap-modem 挪到 $target" >&2
+            return 1
+        }
+        rmdir "$custom_feed_dir/applications" 2>/dev/null || true
+        echo "已把 luci-app-ap-modem 挪到 feed 顶层。"
+    fi
+    if [ ! -f "$target/Makefile" ]; then
+        echo "错误：luci-app-ap-modem Makefile 不存在：$target/Makefile" >&2
+        return 1
+    fi
+}
+
 my_extra_fix_packages() {
     local custom_feed_dir="$1"
-    fix_gecoosac_license_copy "$custom_feed_dir/gecoosac" &&
+    flatten_ap_modem_dir "$custom_feed_dir" &&
+        fix_gecoosac_license_copy "$custom_feed_dir/gecoosac" &&
         fix_guest_wifi_dnsmasq_dep "$custom_feed_dir/luci-app-guest-wifi-js" &&
         fix_openclash_core_arch "$custom_feed_dir/luci-app-openclash" &&
         fix_netspeedtest_python_deps "$custom_feed_dir/luci-app-netspeedtest"
