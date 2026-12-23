@@ -76,6 +76,33 @@ jobs:
 
       - name: Checkout
         uses: actions/checkout@v7.0.0
+        with:
+          fetch-depth: 0
+
+      # 每次编译前先把原版 ZqinKing/wrt_release 的新提交合进来再编（只在编译机上合，不推回仓库）。
+      # 和自己的改动冲突时不合并，照现有代码编，并在发布说明和运行页面上写明。
+      - name: Merge Upstream
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git remote add upstream https://github.com/ZqinKing/wrt_release.git
+          git fetch --no-tags upstream main
+          up=$(git rev-parse --short upstream/main)
+          behind=$(git rev-list --count HEAD..upstream/main)
+          if [ "$behind" = 0 ]; then
+            note="原版：已是最新（$up）"
+          elif git merge --no-edit upstream/main; then
+            note="原版：编译前自动合并了 $behind 个新提交（到 $up）"
+            git log --oneline -n "$behind" upstream/main
+          else
+            files=$(git diff --name-only --diff-filter=U | tr '\n' ' ')
+            git merge --abort
+            note="原版：有 $behind 个新提交和自己的改动冲突（$files），本次没合并，用现有代码编译"
+            echo "::warning::$note"
+          fi
+          echo "$note"
+          echo "UPSTREAM_NOTE=$note" >> "$GITHUB_ENV"
+          echo "$note" >> "$GITHUB_STEP_SUMMARY"
 
       - name: Build System Setup
         run: sudo bash wrt_core/ci/setup_ci_environment.sh
@@ -234,6 +261,7 @@ jobs:
         run: |
           echo "云编译发布" > release_body.txt
           echo "源码：${{ env.BUILD_SRC }}" >> release_body.txt
+          echo "${UPSTREAM_NOTE}" >> release_body.txt
           echo "Kernel: ${{ env.KVER }}" >> release_body.txt
           echo "WIFI密码（恢复出厂后）: 12345678" >> release_body.txt
           echo "LAN地址: $(awk -F'=' '/^LAN_ADDR=/ {print $2}' "./wrt_core/compilecfg/${{ matrix.model }}.ini")" >> release_body.txt
