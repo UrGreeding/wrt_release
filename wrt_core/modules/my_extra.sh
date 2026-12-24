@@ -138,7 +138,8 @@ fix_onliner_ipv6() {
 
 # 刷机后第一次开机：把真正的编译时间写进系统信息（OPENWRT_BUILD_DATE，后台和 Vantage 显示的“编译日期”），
 # 再把软件包清单的时间改成现在。OpenWrt 编出来的文件时间都是源码最后一次提交的时间，同一份源码哪天编都一样，
-# 而 LuCI 给界面文件加的版本号（luci.js?v=…）就是“LuCI 版本 + 软件包清单的时间”，不改的话刷了新固件浏览器还用旧的缓存。
+# 而 LuCI 给界面文件加的版本号（luci.js?v=…）就是“LuCI 版本 + 软件包清单的时间”，不改的话刷了新固件浏览器还用旧的缓存；
+# Vantage 主题模板里的 vantage.css?v=主题版本 也一样，接上编译时间。
 # uci-defaults 每次刷机后跑一次，跑完自己删掉。
 add_build_stamp() {
     local build_dir="$1" epoch="${2:-$(date +%s)}"
@@ -152,6 +153,10 @@ add_build_stamp() {
 sed -i 's/^OPENWRT_BUILD_DATE=.*/OPENWRT_BUILD_DATE="$epoch"/' /usr/lib/os-release
 for db in /usr/lib/opkg/status /lib/apk/db/installed; do
 	[ -f "\$db" ] && touch "\$db"
+done
+# Vantage 主题自己的样式和脚本带的是主题版本号（vantage.css?v=1.4.1），版本没变浏览器就一直用旧缓存：接上编译时间
+for t in /usr/share/ucode/luci/template/themes/vantage/*.ut; do
+	[ -f "\$t" ] && sed -i -E 's/(\.(css|js)\?v=[0-9][0-9A-Za-z.]*)(-[0-9]+)?"/\1-$epoch"/g' "\$t"
 done
 exit 0
 STAMP

@@ -95,17 +95,22 @@ stamp="$bd/package/base-files/files/etc/uci-defaults/995_build_stamp"
 [[ -f "$stamp" ]] || { echo "FAIL: 没生成 995_build_stamp" >&2; exit 1; }
 printf 'NAME="LibWrt"\nOPENWRT_BUILD_DATE="1797347403"\nOPENWRT_ARCH="aarch64"\n' >"$WORK/root/usr/lib/os-release"
 echo 'Package: x' >"$WORK/root/usr/lib/opkg/status"
+vt="$WORK/root/usr/share/ucode/luci/template/themes/vantage"; mkdir -p "$vt"
+printf '<link rel="stylesheet" href="{{ media }}/vantage.css?v=1.4.1">\n<script src="{{ resource }}/menu-vantage.js?v=1.4.1"></script>\n' >"$vt/header.ut"
+printf '<link rel="stylesheet" href="{{ media }}/vantage.css?v=1.4.1-1700000000">\n' >"$vt/sysauth.ut"
 touch -d '2026-12-15 15:10:03' "$WORK/root/usr/lib/opkg/status"
 # 在一个假的根目录里跑：把脚本里的绝对路径换成假根目录下的
-sed "s#/usr/lib/#$WORK/root/usr/lib/#g; s#/lib/apk/#$WORK/root/lib/apk/#g" "$stamp" >"$WORK/stamp.sh"
+sed "s#/usr/lib/#$WORK/root/usr/lib/#g; s#/lib/apk/#$WORK/root/lib/apk/#g; s#/usr/share/ucode/#$WORK/root/usr/share/ucode/#g" "$stamp" >"$WORK/stamp.sh"
 sh "$WORK/stamp.sh" || { echo "FAIL: 995_build_stamp 运行出错" >&2; exit 1; }
 grep -qx 'OPENWRT_BUILD_DATE="1797950000"' "$WORK/root/usr/lib/os-release" || { echo "FAIL: 编译时间没写进 os-release" >&2; exit 1; }
 grep -qx 'OPENWRT_ARCH="aarch64"' "$WORK/root/usr/lib/os-release" || { echo "FAIL: os-release 其他内容被改了" >&2; exit 1; }
 age=$(( $(date +%s) - $(date -r "$WORK/root/usr/lib/opkg/status" +%s) ))
 (( age >= 0 && age < 60 )) || { echo "FAIL: 软件包清单的时间没刷新" >&2; exit 1; }
+grep -q 'vantage.css?v=1.4.1-1797950000"' "$vt/header.ut" && grep -q 'menu-vantage.js?v=1.4.1-1797950000"' "$vt/header.ut" || { echo "FAIL: 主题样式的版本号没接上编译时间" >&2; cat "$vt/header.ut" >&2; exit 1; }
+grep -qx '<link rel="stylesheet" href="{{ media }}/vantage.css?v=1.4.1-1797950000">' "$vt/sysauth.ut" || { echo "FAIL: 已有的编译时间没换成新的" >&2; cat "$vt/sysauth.ut" >&2; exit 1; }
 [[ ! -e "$WORK/root/lib/apk/db/installed" ]] || { echo "FAIL: 没有 apk 的固件上不该新建 apk 清单" >&2; exit 1; }
 if add_build_stamp "$WORK/nowhere" 1 2>/dev/null; then echo "FAIL: 编译目录不对时应该报错" >&2; exit 1; fi
-echo "PASS: 编译时间写进 os-release，软件包清单时间刷新，没有 apk 时不乱建文件"
+echo "PASS: 编译时间写进 os-release，软件包清单时间刷新，主题样式版本号接上编译时间，没有 apk 时不乱建文件"
 
 # 在线设备：IPv6 收进“IPv6 (n)”，点开的重画后还开着，表头改成“IP地址”；改完的脚本语法没坏。
 onl="$WORK/onliner/luasrc/view/onliner"
