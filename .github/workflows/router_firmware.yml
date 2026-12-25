@@ -320,4 +320,4 @@ jobs:
             url="$RUN_URL"
           fi
           jq -n --arg t "$title" --arg b "$body" --arg u "$url" '{title: $t, body: $b, url: $u, group: "路由器固件"}' |
-            curl -sS -m 20 -H 'Content-Type: application/json; charset=utf-8' -d @- "$BARK_URL" || echo "推送没成功（不影响编译结果）"
+            curl -sS -m 20 -H 'Content-Type: application/json; charset=utf-8' -d @- "${BARK_URL%/}" || echo "推送没成功（不影响编译结果）"
