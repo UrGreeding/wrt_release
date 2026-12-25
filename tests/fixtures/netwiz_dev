@@ -6,7 +6,7 @@
 wakeup_apps() {
     local proxy_apps="openclash passwall shadowsocksr bypass vssr homeproxy mihomo"
     local dns_apps="adguardhome smartdns mosdns"
-
+    
     # 1. 喚醒 DNS 类
     for app in $dns_apps; do
         if [ -x "/etc/init.d/$app" ] && /etc/init.d/$app enabled >/dev/null 2>&1; then

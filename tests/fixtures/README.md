@@ -77,4 +77,6 @@ rest are kept.
 - `netwiz_dev`: lines 1–4 and 23–44, blob `d44f6526abdb271b0cccd26b263581a6578feb54`.
 
 These excerpts retain the complete wakeup functions, with whitespace on blank
-lines removed. Run `bash tests/netwiz.sh` to exercise them against isolated services.
+lines removed, except the four spaces on `netwiz_dev`'s blank line inside
+`wakeup_apps` (line 9 here, 25 upstream): the patch removes that line, so it
+must match the real file byte for byte. Run `bash tests/netwiz.sh` to exercise them against isolated services.
