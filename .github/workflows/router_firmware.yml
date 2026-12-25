@@ -295,3 +295,29 @@ jobs:
             gh api -X DELETE "repos/${GITHUB_REPOSITORY}/releases/$id" || true
             gh api -X DELETE "repos/${GITHUB_REPOSITORY}/git/refs/tags/$tag" || true
           done
+
+      # 编完推到手机（Bark）：成功、失败各一条，点开是发布页 / 这次运行。地址放在仓库的 Secret「BARK_URL」里，没设就不推
+      - name: Push to Phone
+        if: always()
+        env:
+          BARK_URL: ${{ secrets.BARK_URL }}
+          MODEL: ${{ matrix.model }}
+          STATUS: ${{ job.status }}
+          TAG: ${{ env.BUILD_DATE }}_${{ matrix.model }}
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+        run: |
+          [ -n "$BARK_URL" ] || { echo "没设 BARK_URL，不推"; exit 0; }
+          case "$MODEL" in zn_m2_immwrt) name=M2 ;; redmi_ax6_libwrt) name=AX6 ;; *) name=$MODEL ;; esac
+          if [ "$STATUS" = success ]; then
+            title="$name 固件编好了"
+            body="内核 ${KVER:-?}${UPSTREAM_NOTE:+；$UPSTREAM_NOTE}"
+            url="${{ github.server_url }}/${{ github.repository }}/releases/tag/$TAG"
+          elif [ "$STATUS" = cancelled ]; then
+            title="$name 固件编译取消了"; body=""; url="$RUN_URL"
+          else
+            title="$name 固件编译失败"
+            body="点开看这次运行哪一步出错${UPSTREAM_NOTE:+；$UPSTREAM_NOTE}"
+            url="$RUN_URL"
+          fi
+          jq -n --arg t "$title" --arg b "$body" --arg u "$url" '{title: $t, body: $b, url: $u, group: "路由器固件"}' |
+            curl -sS -m 20 -H 'Content-Type: application/json; charset=utf-8' -d @- "$BARK_URL" || echo "推送没成功（不影响编译结果）"
