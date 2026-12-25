@@ -67,3 +67,14 @@ expansion of `Build/Compile`.
 `c881b94bac9aca9fd0673e05193e3ef7d8443445`. Unchanged. `tests/my_extra.sh`
 checks that dependencies missing from the packages feed are dropped and the
 rest are kept.
+
+## NetWiz automatic service wakeup (#235)
+
+`huchd0/luci-app-netwiz` master at `e4fab9c191d8c554be87fd9539069cc075a05836`
+(1.7.5, 2026-12-24), under `luci-app-netwiz/root/usr/libexec/rpcd/`:
+
+- `netwiz`: lines 1–4 and 49–78, blob `054d81840ad8217b33456e8affe13194c886d212`.
+- `netwiz_dev`: lines 1–4 and 23–44, blob `d44f6526abdb271b0cccd26b263581a6578feb54`.
+
+These excerpts retain the complete wakeup functions, with whitespace on blank
+lines removed. Run `bash tests/netwiz.sh` to exercise them against isolated services.
