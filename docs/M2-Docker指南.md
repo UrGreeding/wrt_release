@@ -10,7 +10,7 @@
 如果你是按这份指南帮用户部署的 AI 助手，请遵守：
 
 1. **按顺序一节一节做**，每段命令执行完，对照文中写的“应该看到”核对输出；对不上就停下，把输出给用户看，不要自己改命令硬往下走。
-2. **会清空数据或重启的命令，执行前先问用户**：第 2 节刷机、第 3 节 `sgdisk` / `mkfs.ext4`、第 4 节的 `reboot`、第 9 节的格式化。
+2. **会清空数据或重启的命令，执行前先问用户**：第 2 节刷机、第 3 节 `sgdisk` / `mkfs.ext4`、第 4 节的 `reboot`、第 10 节的格式化。
 3. **第 3 节先用 `lsblk` 确认 U 盘的设备名和容量**，并让用户确认那就是要清空的 U 盘；设备名不是 `sda` 时，把后面所有命令里的 `sda` 换掉。绝不要对 `mtdblock*`、`ubi*`、`mmcblk*` 做分区或格式化（那是路由器自己的存储）。
 4. 固件和本地软件源（`packages_zn_m2_immwrt_*.tar.gz`）**必须是同一次编译的**（文件名里的日期一致）。
 5. 不要从网上软件源装 `kmod-` 开头的包；不要改 `/etc/config/network`、`firewall`、`openclash`（指南没要求的都别动）。
@@ -25,10 +25,12 @@ M2 的闪存（NAND）放不下 Docker：Docker 程序装好后约 200MB，容�
 | 放在哪 | 放什么 |
 |---|---|
 | M2 闪存（固件） | 系统本身 + Docker 要的**内核模块**（固件里已经带好，`docker_deps`） |
-| U 盘第 1 个分区 `extroot`（4GB，ext4） | 系统的“可写区”（overlay）。之后用 opkg 装的软件，包括 **Docker 程序**，都装在这里 |
+| U 盘第 1 个分区 `extroot`（4GB，ext4） | 系统的“可写区”（overlay）。之后用 opkg 装的软件，包括 **Docker 程序**和 **lucky**，都装在这里 |
 | U 盘第 2 个分区 `usbdata`（剩下全部，ext4） | **Docker 的镜像、容器、数据**（`/mnt/usbdata/docker`），以及本地软件源（`/mnt/usbdata/feed`） |
 
 为什么分两个区：以后升级固件，第 1 区要清掉重来，但第 2 区的镜像和容器**不受影响**，重装 Docker 后容器还在。
+
+固件里不带的大插件也装在这里：M2 闪存只有 128MB，**lucky**（约 24MB）从 2026-12-26 起不进固件，要用就按第 7 节装到 U 盘上。
 
 Docker 程序不从网上的软件源装（那个是 24.10 版，和固件对不上），而是装**和固件同一次编译出来的安装包**：每次编译都会在 Release 里发布一个 `packages_zn_m2_immwrt_<内核版本>_<日期>.tar.gz`（本地软件源），10.10.10.10 上的固件文件夹里也有一份。
 
@@ -43,6 +45,7 @@ Docker 程序不从网上的软件源装（那个是 24.10 版，和固件对不
   - `immortalwrt-qualcommax-ipq60xx-zn_m2-squashfs-sysupgrade.bin`（刷机用）
   - `packages_zn_m2_immwrt_<内核>_<日期>.tar.gz`（本地软件源，第 5 步用；2026-12-25 这版是 `packages_zn_m2_immwrt_6.18.68_26.12.25_23.20.51.tar.gz`）
   - `docker-ipk/`：从软件源里挑出来的 Docker 相关 9 个 ipk（dockerd 29.6.1、docker、containerd、runc、tini、libseccomp、luci-app-dockerman、luci-lib-docker、中文包），备用
+  - `lucky-ipk/`：从软件源里挑出来的 lucky 3 个 ipk（lucky、luci-app-lucky、中文包），第 7 节用
   - `zn_m2_immwrt.config`：这次编译的完整配置（核对用）
   - 也可以在 GitHub 的 Release 页面下载：<https://github.com/UrGreeding/wrt_release/releases>（标签以 `_zn_m2_immwrt` 结尾的）
 - 电脑上能用 `ssh`、`scp`（Windows 10/11 自带）。
@@ -137,7 +140,7 @@ df -h /overlay /mnt/usbdata
 - `/overlay` 那一行的“文件系统”是 `/dev/sda1`、大小约 4G → **extroot 成功**。
 - `/mnt/usbdata` 是 `/dev/sda2` → 数据区挂好了。
 
-如果 `/overlay` 还是 `ubi…`（几十 MB），说明没切过去，看第 9 节“常见问题”。
+如果 `/overlay` 还是 `ubi…`（几十 MB），说明没切过去，看第 10 节“常见问题”。
 
 ---
 
@@ -205,7 +208,7 @@ docker info | grep -E 'Server Version|Storage Driver|Docker Root Dir|Cgroup'
 - `Storage Driver: overlay2`
 - `Docker Root Dir: /mnt/usbdata/docker`
 
-试跑一个容器（要从 Docker Hub 下载，失败的话先做第 7 节）：
+试跑一个容器（要从 Docker Hub 下载，失败的话先做第 8 节）：
 
 ```sh
 docker run --rm hello-world
@@ -217,7 +220,24 @@ docker run --rm hello-world
 
 ---
 
-## 7. 拉镜像下载慢或失败
+## 7. 装 lucky（可选）
+
+lucky（内网穿透、端口转发、DDNS）约 24MB，M2 闪存放不下，固件里不带，和 Docker 一样装到 U 盘（第 1 区）上。要先做完第 4、5 节（extroot、本地软件源）。
+
+```sh
+opkg install luci-app-lucky luci-i18n-lucky-zh-cn
+/etc/init.d/lucky enable
+/etc/init.d/lucky start
+opkg list-installed | grep -E '^(lucky|luci-app-lucky) '
+```
+
+装完后台会多出 **服务 → Lucky** 菜单。不用整个软件源时，把 `lucky-ipk/` 文件夹传到 `/mnt/usbdata/lucky-ipk/`，执行 `opkg install /mnt/usbdata/lucky-ipk/*.ipk` 也行。
+
+lucky 自己的设置（转发规则、DDNS 等）建议在它的网页里**导出备份**，升级固件或换 U 盘后导入就行。
+
+---
+
+## 8. 拉镜像下载慢或失败
 
 Docker Hub 在国内经常连不上。M2 本机的流量一般会走 OpenClash；如果拉镜像还是失败，让 Docker 直接走 OpenClash 的代理端口（OpenClash 设置里的 HTTP 端口，默认 7890）：
 
@@ -231,7 +251,7 @@ uci commit dockerd
 
 ---
 
-## 8. 让局域网访问容器
+## 9. 让局域网访问容器
 
 用 `-p 路由器端口:容器端口` 发布端口，比如：
 
@@ -247,7 +267,7 @@ Docker 默认挡住了 WAN 口（外网）访问容器，只有局域网能访�
 
 ---
 
-## 9. 常见问题
+## 10. 常见问题
 
 **重启后 `/overlay` 没切到 U 盘**
 - `logread | grep -iE 'extroot|block|mount'` 看原因。
@@ -255,7 +275,7 @@ Docker 默认挡住了 WAN 口（外网）访问容器，只有局域网能访�
 - `UUID mismatch` / `extroot: …not match`：第 1 区是别的系统用过的，按第 3、4 步重新格式化第 1 区再做一次。
 
 **拔掉 U 盘会怎样**
-- M2 会退回闪存里原来的设置启动，路由功能正常，只是 Docker 和后来装的软件暂时没了。插回 U 盘、重启就恢复。
+- M2 会退回闪存里原来的设置启动，路由功能正常，只是 Docker、lucky 和后来装的软件暂时没了。插回 U 盘、重启就恢复。
 - 不要在开机运行时直接拔，先关机。
 
 **升级固件**（重要，按顺序做）
@@ -271,6 +291,7 @@ Docker 默认挡住了 WAN 口（外网）访问容器，只有局域网能访�
    - 第 4 步（4.2、4.3，4.1 也可以照做一遍）
    - 第 5 步：用**新固件那次的** `packages_*.tar.gz`
    - 第 6 步：装 Docker，`data_root` 设回 `/mnt/usbdata/docker/`
+   - 第 7 步：用 lucky 的，再装一次 lucky，设置不在的话导入之前的备份
 4. 第 2 区的镜像和容器都还在，`docker ps -a` 能看到，`docker start 名字` 就能起来（设了 `--restart unless-stopped` 的会自动起来）。
 
 **恢复网上的软件源**（装别的软件时）
