@@ -23,6 +23,9 @@ curl -fsSL --connect-timeout 10 --max-time 60 --retry 2 \
     -o "$tmp/init.sh"
 
 sed -i -E '/^[[:blank:]]*apt full-upgrade -y /d' "$tmp/init.sh"
+# 上游脚本里的下载不带重试，GitHub 偶尔返回 503 就整个失败（12-26 定时编译 M2）；
+# 给真正下载文件的 curl（-fsL / -fLO）加上重试，连通性探测的不动。
+sed -i -E 's/\<curl (-fsL|-fLO) /curl \1 --retry 5 --retry-delay 5 --connect-timeout 20 /' "$tmp/init.sh"
 
 TMPDIR="$tmp" bash -e "$tmp/init.sh"
 apt-get install -y dos2unix libfuse-dev
