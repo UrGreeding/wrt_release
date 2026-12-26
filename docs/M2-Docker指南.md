@@ -43,7 +43,7 @@ Docker 程序不从网上的软件源装（那个是 24.10 版，和固件对不
 - **U 盘或 USB 硬盘**：建议 32GB 以上、质量好的（Docker 会频繁写盘，劣质 U 盘容易坏）。USB 硬盘或固态最好。**里面的东西会被全部清空。**
 - **固件**：10.10.10.10 上 `/mnt/h1/backup/m2/新固件-<日期>/` 里的
   - `immortalwrt-qualcommax-ipq60xx-zn_m2-squashfs-sysupgrade.bin`（刷机用）
-  - `packages_zn_m2_immwrt_<内核>_<日期>.tar.gz`（本地软件源，第 5 步用；2026-12-25 这版是 `packages_zn_m2_immwrt_6.18.68_26.12.25_23.20.51.tar.gz`）
+  - `packages_zn_m2_immwrt_<内核>_<日期>.tar.gz`（本地软件源，第 5 步用；2026-12-26 这版是 `packages_zn_m2_immwrt_6.18.68_26.12.26_09.58.56.tar.gz`）
   - `docker-ipk/`：从软件源里挑出来的 Docker 相关 9 个 ipk（dockerd 29.6.1、docker、containerd、runc、tini、libseccomp、luci-app-dockerman、luci-lib-docker、中文包），备用
   - `lucky-ipk/`：从软件源里挑出来的 lucky 3 个 ipk（lucky、luci-app-lucky、中文包），第 7 节用
   - `zn_m2_immwrt.config`：这次编译的完整配置（核对用）
