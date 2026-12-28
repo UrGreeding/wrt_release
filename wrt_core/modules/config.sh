@@ -87,6 +87,20 @@ resolve_config_fragments() {
     done
 }
 
+# 合并后的配置里有没有选中某个包（y 或 m）：和 .config 一样，写在后面的算数。
+config_selects_package() {
+    local files=("$BASE_CONFIG_FILE" "$CONFIG_FILE")
+    local fragment last
+    for fragment in "${EFFECTIVE_CONFIG_FRAGMENTS[@]}"; do
+        files+=("$CONFIG_FRAGMENT_DIR/$fragment.config")
+    done
+    last=$(awk -v key="CONFIG_PACKAGE_$1" '{ sub(/\r$/, "") }
+        index($0, key "=") == 1 { v = substr($0, length(key) + 2) }
+        $0 == "# " key " is not set" { v = "n" }
+        END { print v }' "${files[@]}")
+    [[ "$last" == y || "$last" == m ]]
+}
+
 print_config_fragment_summary() {
     echo "Config fragments:"
     echo "  Device: $Dev"

@@ -50,6 +50,11 @@ apply_passwall_xray_tweaks() {
 
 
 apply_passwall_fixes() {
+    # 没装 PassWall 的机型不打补丁：它更新很勤，补丁一对不上就会拖垮用不到它的固件（12-28 M2）。
+    if [ "${PASSWALL_SELECTED:-1}" = "0" ]; then
+        echo "这个机型没装 PassWall，跳过它的补丁。"
+        return 0
+    fi
     apply_passwall_smartdns_patches || return 1
     apply_passwall_rules_tweaks || return 1
     apply_passwall_xray_tweaks || return 1

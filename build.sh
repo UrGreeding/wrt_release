@@ -237,7 +237,10 @@ fi
 BUILD_ROOT="$BUILD_DIR"
 [[ "$BUILD_ROOT" == /* ]] || BUILD_ROOT="$REPO_ROOT/$BUILD_ROOT"
 
-LAN_ADDR=$(read_ini_by_key "LAN_ADDR") "$BASE_PATH/update.sh" "$REPO_URL" "$REPO_BRANCH" "$BUILD_ROOT" "$COMMIT_HASH"
+PASSWALL_SELECTED=0
+if config_selects_package luci-app-passwall; then PASSWALL_SELECTED=1; fi
+
+LAN_ADDR=$(read_ini_by_key "LAN_ADDR") PASSWALL_SELECTED=$PASSWALL_SELECTED "$BASE_PATH/update.sh" "$REPO_URL" "$REPO_BRANCH" "$BUILD_ROOT" "$COMMIT_HASH"
 
 apply_config
 print_config_fragment_summary
