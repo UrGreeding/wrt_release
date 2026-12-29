@@ -52,3 +52,15 @@ mk kmod-ath11k; bash "$check" zn_m2_immwrt "$WORK/fw" >/dev/null || fail "正常
 sed -i '/^kmod-usb-storage /d' "$WORK/fw/x-zn_m2.manifest"
 if bash "$check" zn_m2_immwrt "$WORK/fw" 2>/dev/null; then fail "少了 USB 没报错"; fi
 echo "PASS: 编完会检查 USB 和无线，文件名标清楚"
+
+# 定时和默认：三个版本一起编；菜单里每一项都有对应的机型
+wf="$(dirname "$0")/../.github/workflows/router_firmware.yml"
+pick=$(sed -n '/case "\$TARGET" in/,/esac/p' "$wf" | tr -d '\r'); [ -n "$pick" ] || fail "没找到选机型的那段"
+models_of() { TARGET=$1 bash -c "$pick"$'\n''echo "$models"'; }
+def=$(sed -n "s/.*inputs.target || '\([^']*\)'.*/\1/p" "$wf")
+all='["zn_m2_immwrt","zn_m2_nowifi_immwrt","redmi_ax6_libwrt"]'
+[ "$(models_of "$def")" = "$all" ] || fail "定时编译不是三个一起：$(models_of "$def")"
+tr -d '\r' <"$wf" | grep -q "^ *default: $def$" && tr -d '\r' <"$wf" | grep -q "^ *- $def$" || fail "手动的默认选项和定时不一致"
+[ "$(models_of '只编 M2')" = '["zn_m2_immwrt"]' ] && [ "$(models_of '只编 M2（不带 Wi-Fi）')" = '["zn_m2_nowifi_immwrt"]' ] &&
+	[ "$(models_of '只编 AX6')" = '["redmi_ax6_libwrt"]' ] || fail "单独编的选项不对"
+echo "PASS: 定时和默认三个版本一起编，单独编的选项也对"

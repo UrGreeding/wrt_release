@@ -1,19 +1,19 @@
 # 自己的两台路由器：兆能 M2（zn_m2_immwrt，V 版 ImmortalWrt）、红米 AX6（redmi_ax6_libwrt，LiBwrt）。
-# M2 另有不带 Wi-Fi 的版本（zn_m2_nowifi_immwrt），只能手动编，不在定时里。
-# 手动：选一台或两台一起编；定时：每周六北京时间 03:00 两台一起编。
+# M2 另有不带 Wi-Fi 的版本（zn_m2_nowifi_immwrt）。
+# 手动：三个一起编，或只编其中一个；定时：每周六北京时间 03:00 三个一起编（用户 2026-12-29 定）。
 name: 编译路由器固件（M2 / AX6）
-run-name: ${{ github.event_name == 'schedule' && '定时编译：M2 + AX6' || format('手动编译：{0}', inputs.target) }}
+run-name: ${{ github.event_name == 'schedule' && '定时编译：M2 + M2（不带 Wi-Fi）+ AX6' || format('手动编译：{0}', inputs.target) }}
 
 on:
   workflow_dispatch:
     inputs:
       target:
         required: true
-        description: 编哪台
+        description: 编哪个
         type: choice
-        default: M2 和 AX6
+        default: 三个都编
         options:
-          - M2 和 AX6
+          - 三个都编
           - 只编 M2
           - 只编 M2（不带 Wi-Fi）
           - 只编 AX6
@@ -42,13 +42,13 @@ jobs:
     steps:
       - id: pick
         env:
-          TARGET: ${{ inputs.target || 'M2 和 AX6' }}
+          TARGET: ${{ inputs.target || '三个都编' }}
         run: |
           case "$TARGET" in
             "只编 M2")  models='["zn_m2_immwrt"]' ;;
             "只编 M2（不带 Wi-Fi）") models='["zn_m2_nowifi_immwrt"]' ;;
             "只编 AX6") models='["redmi_ax6_libwrt"]' ;;
-            *)          models='["zn_m2_immwrt","redmi_ax6_libwrt"]' ;;
+            *)          models='["zn_m2_immwrt","zn_m2_nowifi_immwrt","redmi_ax6_libwrt"]' ;;
           esac
           echo "要编：$models"
           echo "models=$models" >> "$GITHUB_OUTPUT"
