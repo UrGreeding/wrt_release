@@ -1,4 +1,5 @@
 # 自己的两台路由器：兆能 M2（zn_m2_immwrt，V 版 ImmortalWrt）、红米 AX6（redmi_ax6_libwrt，LiBwrt）。
+# M2 另有不带 Wi-Fi 的版本（zn_m2_nowifi_immwrt），只能手动编，不在定时里。
 # 手动：选一台或两台一起编；定时：每周六北京时间 03:00 两台一起编。
 name: 编译路由器固件（M2 / AX6）
 run-name: ${{ github.event_name == 'schedule' && '定时编译：M2 + AX6' || format('手动编译：{0}', inputs.target) }}
@@ -14,6 +15,7 @@ on:
         options:
           - M2 和 AX6
           - 只编 M2
+          - 只编 M2（不带 Wi-Fi）
           - 只编 AX6
       add_fragments:
         required: false
@@ -44,6 +46,7 @@ jobs:
         run: |
           case "$TARGET" in
             "只编 M2")  models='["zn_m2_immwrt"]' ;;
+            "只编 M2（不带 Wi-Fi）") models='["zn_m2_nowifi_immwrt"]' ;;
             "只编 AX6") models='["redmi_ax6_libwrt"]' ;;
             *)          models='["zn_m2_immwrt","redmi_ax6_libwrt"]' ;;
           esac
@@ -170,6 +173,11 @@ jobs:
           REMOVE_CONFIG_FRAGMENTS: ${{ inputs.remove_fragments }}
         run: ./build.sh ${{ matrix.model }}
 
+      # 不管哪个版本，M2 都要能用 USB；不带 Wi-Fi 的那版不能混进无线驱动，文件名写上 nowifi 免得刷错
+      - name: Check M2 Firmware
+        if: startsWith(matrix.model, 'zn_m2')
+        run: bash wrt_core/ci/check_m2_firmware.sh ${{ matrix.model }} ./firmware
+
       - name: Get Kernel Version
         run: |
           # 获取内核版本
@@ -263,7 +271,11 @@ jobs:
           echo "源码：${{ env.BUILD_SRC }}" >> release_body.txt
           echo "${UPSTREAM_NOTE}" >> release_body.txt
           echo "Kernel: ${{ env.KVER }}" >> release_body.txt
-          echo "WIFI密码（恢复出厂后）: 12345678" >> release_body.txt
+          if grep -q '^NO_WIFI=1' "./wrt_core/compilecfg/${{ matrix.model }}.ini"; then
+            echo "这一版不带 Wi-Fi" >> release_body.txt
+          else
+            echo "WIFI密码（恢复出厂后）: 12345678" >> release_body.txt
+          fi
           echo "LAN地址: $(awk -F'=' '/^LAN_ADDR=/ {print $2}' "./wrt_core/compilecfg/${{ matrix.model }}.ini")" >> release_body.txt
           echo "KMOD归档: ${KMOD_ARCHIVE}" >> release_body.txt
           echo "本地软件源: ${FEED_ARCHIVE}" >> release_body.txt
@@ -307,7 +319,7 @@ jobs:
           RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
         run: |
           [ -n "$BARK_URL" ] || { echo "没设 BARK_URL，不推"; exit 0; }
-          case "$MODEL" in zn_m2_immwrt) name=M2 ;; redmi_ax6_libwrt) name=AX6 ;; *) name=$MODEL ;; esac
+          case "$MODEL" in zn_m2_immwrt) name=M2 ;; zn_m2_nowifi_immwrt) name="M2（不带 Wi-Fi）" ;; redmi_ax6_libwrt) name=AX6 ;; *) name=$MODEL ;; esac
           if [ "$STATUS" = success ]; then
             title="$name 固件编好了"
             body="内核 ${KVER:-?}${UPSTREAM_NOTE:+；$UPSTREAM_NOTE}"

@@ -163,6 +163,26 @@ STAMP
     chmod 0544 "$f"
 }
 
+# M2 不带 Wi-Fi 的版本（机型 ini 里 NO_WIFI=1）：改用源码自带的 ipq6018-nowifi.dtsi，
+# 给无线芯片留的内存从 64MB 减到 8MB。源码作者自己的不带 Wi-Fi 版也是这样改的。USB 在 ipq6018-common.dtsi，不受影响。
+use_nowifi_memory() {
+    local dts_root="$1/target/linux/qualcommax" board nowifi
+    [ "${NO_WIFI:-}" = 1 ] || return 0
+    board="$dts_root/dts/ipq6000-cmiot.dtsi"
+    nowifi=$(find "$dts_root" -name ipq6018-nowifi.dtsi 2>/dev/null | head -n 1)
+    if [ -z "$nowifi" ] || ! grep -q '&q6_region' "$nowifi"; then
+        echo "错误：源码里没有不带 Wi-Fi 的内存定义 ipq6018-nowifi.dtsi" >&2
+        return 1
+    fi
+    grep -q '^#include "ipq6018-nowifi.dtsi"' "$board" 2>/dev/null && return 0
+    if ! grep -q '^#include "ipq6018.dtsi"' "$board" 2>/dev/null; then
+        echo "错误：M2 的硬件定义和预期不一样，没法改成不带 Wi-Fi：$board" >&2
+        return 1
+    fi
+    sed -i 's/^#include "ipq6018\.dtsi"/#include "ipq6018-nowifi.dtsi"/' "$board" &&
+        echo "已改成不带 Wi-Fi 的内存布局（少占 56MB）。"
+}
+
 my_extra_fix_packages() {
     local custom_feed_dir="$1"
     flatten_ap_modem_dir "$custom_feed_dir" &&
@@ -171,5 +191,6 @@ my_extra_fix_packages() {
         fix_openclash_core_arch "$custom_feed_dir/luci-app-openclash" &&
         fix_netspeedtest_python_deps "$custom_feed_dir/luci-app-netspeedtest" &&
         fix_onliner_ipv6 "$custom_feed_dir/luci-app-onliner" &&
+        use_nowifi_memory "${BUILD_DIR:?}" &&
         add_build_stamp "${BUILD_DIR:?}"
 }
