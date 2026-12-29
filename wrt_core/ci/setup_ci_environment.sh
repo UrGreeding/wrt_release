@@ -8,6 +8,7 @@ if [[ ${ID:-} != ubuntu || ${VERSION_CODENAME:-} != noble || $(dpkg --print-arch
 fi
 
 export DEBIAN_FRONTEND=noninteractive
+source "$(dirname "${BASH_SOURCE[0]}")/apt_retry.sh"
 printf 'APT::Install-Recommends "false";\n' > /etc/apt/apt.conf.d/99-wrt-ci
 
 if ! command -v curl >/dev/null || ! dpkg-query -W -f='${Status}' ca-certificates 2>/dev/null | grep -q 'install ok installed'; then

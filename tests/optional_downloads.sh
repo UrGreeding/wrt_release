@@ -51,3 +51,25 @@ cmd=$(sed -n 1p "$tmp/init.sh" | sed -E 's/--retry [0-9]+/--retry 1/; s/--retry-
 out=$(bash -c "$cmd" 2>&1 || true)
 [[ $(grep -c 'Failed to connect' <<<"$out") == 2 ]] || fail "连不上时没有重试：$out"
 echo "PASS: 下载编译工具时连不上会重试"
+
+# apt：前几次连不上、后来连上的要能装成；上游脚本是另一个 bash，也要生效
+mkdir -p "$WORK/bin"
+cat >"$WORK/bin/apt" <<'STUB'
+#!/usr/bin/env bash
+echo "$*" >>"$APT_LOG"
+[[ $(wc -l <"$APT_LOG") -gt $APT_FAIL ]]
+STUB
+chmod +x "$WORK/bin/apt"; cp "$WORK/bin/apt" "$WORK/bin/apt-get"
+grep -q '^source .*/apt_retry\.sh"$' "$ROOT/wrt_core/ci/setup_ci_environment.sh" || fail "装工具的脚本没用上 apt 重试"
+source "$ROOT/wrt_core/ci/apt_retry.sh"
+export APT_LOG="$WORK/apt.log" APT_RETRY_WAIT=0
+try_apt() { : >"$APT_LOG"; APT_FAIL=$1 PATH="$WORK/bin:$PATH" bash -e -c "$2" >/dev/null 2>&1; }
+calls() { wc -l <"$APT_LOG" | tr -d ' '; }
+try_apt 2 'apt install -y clang' && [[ $(calls) == 3 ]] || fail "apt install 连不上时没有重试"
+try_apt 2 'apt-get install -y clang' && [[ $(calls) == 3 ]] || fail "apt-get install 连不上时没有重试"
+try_apt 1 'apt update -y' && [[ $(calls) == 2 ]] && grep -q 'Error-Mode=any' "$APT_LOG" || fail "apt update 连不上时没有重试"
+try_apt 99 'apt install -y clang' && fail "一直装不上却当成功了"
+[[ $(calls) == 6 ]] || fail "重试次数不对：$(calls)"
+try_apt 6 'apt update -y' && [[ $(tail -n 1 "$APT_LOG") == 'update -y' ]] || fail "有源一直更新不了时应该退回只警告"
+try_apt 0 'apt clean -y' && [[ $(cat "$APT_LOG") == 'clean -y' ]] || fail "其他子命令应该原样执行"
+echo "PASS: apt 装软件、更新列表连不上会重试"
