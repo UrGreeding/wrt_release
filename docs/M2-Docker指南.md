@@ -43,9 +43,10 @@ Docker 程序不从网上的软件源装（那个是 24.10 版，和固件对不
 - **U 盘或 USB 硬盘**：建议 32GB 以上、质量好的（Docker 会频繁写盘，劣质 U 盘容易坏）。USB 硬盘或固态最好。**里面的东西会被全部清空。**
 - **固件**：10.10.10.10 上 `/mnt/h1/backup/m2/新固件-<日期>/` 里的
   - `immortalwrt-qualcommax-ipq60xx-zn_m2-squashfs-sysupgrade.bin`（刷机用）
-  - `packages_zn_m2_immwrt_<内核>_<日期>.tar.gz`（本地软件源，第 5 步用；2026-12-29 这版是 `packages_zn_m2_immwrt_6.18.68_26.12.29_09.19.44.tar.gz`）
+  - `packages_zn_m2_immwrt_<内核>_<日期>.tar.gz`（本地软件源，第 5 步用；2026-12-29 这版是 `packages_zn_m2_immwrt_6.18.68_26.12.29_10.45.02.tar.gz`）
   - `docker-ipk/`：从软件源里挑出来的 Docker 相关 9 个 ipk（dockerd 29.6.1、docker、containerd、runc、tini、libseccomp、luci-app-dockerman、luci-lib-docker、中文包），备用
   - `lucky-ipk/`：从软件源里挑出来的 lucky 3 个 ipk（lucky、luci-app-lucky、中文包），第 7 节用
+  - 另有**不带 Wi-Fi 的版本**，在单独的文件夹 `新固件-<日期>-不带WiFi/` 里，刷机文件名带 `nowifi`，软件源叫 `packages_zn_m2_nowifi_immwrt_…`。步骤一样，但刷了哪一版，就要用**同一个文件夹**里的软件源和 ipk，两版不要混用
   - `zn_m2_immwrt.config`：这次编译的完整配置（核对用）
   - 也可以在 GitHub 的 Release 页面下载：<https://github.com/UrGreeding/wrt_release/releases>（标签以 `_zn_m2_immwrt` 结尾的）
 - 电脑上能用 `ssh`、`scp`（Windows 10/11 自带）。
