@@ -26,6 +26,14 @@ wifi_radio_ready() {
 		[ "$(uci -q get wireless.default_radio${radio}.device)" = "radio${radio}" ]
 }
 
+# 这个频段的 Wi-Fi 是用户自己新建的（网页里新建的叫 wifinetN，不叫 default_radioN）：
+# 默认的那个已经没有了，但有别的 Wi-Fi 挂在这个频段上，升级后不能再写回默认信道和功率
+radio_user_configured() {
+	local radio=$1
+	[ -z "$(uci -q get wireless.default_radio${radio}.device)" ] &&
+		uci -q show wireless | grep -q "\.device='radio${radio}'$"
+}
+
 configure_wifi() {
 	local radio=$1
 	local channel=$2
@@ -41,6 +49,7 @@ configure_wifi() {
 		uci -q delete wireless.radio${radio}.auto_htmode
 		uci -q delete wireless.radio${radio}.channels
 	else
+		radio_user_configured "$radio" && return 0
 		local now_encryption=$(uci -q get wireless.default_radio${radio}.encryption)
 		if [ -n "$now_encryption" ] && [ "$now_encryption" != "none" ]; then
 			local now_ssid=$(uci -q get wireless.default_radio${radio}.ssid)
@@ -105,6 +114,7 @@ configure_wifi7() {
 		uci -q delete wireless.radio${radio}.auto_htmode
 		uci -q delete wireless.radio${radio}.channels
 	else
+		radio_user_configured "$radio" && return 0
 		local now_encryption=$(uci -q get wireless.default_radio${radio}.encryption)
 		if [ "$bandmode" = "6g" ] && [ "$now_encryption" = "$encryption" ]; then
 			return 0

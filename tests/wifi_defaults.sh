@@ -199,3 +199,36 @@ assert c["wireless.radio1.channels"] == "1 6 11", c
 assert events == ["commit:wireless", "network:restart"], events
 PYEOF
 echo "PASS: 992_set-wifi-uci.sh hotplug created-list, revert-on-failure, board.json fallback, and uci-defaults compatibility"
+
+# 升级后保留设置：2.4G 是网页里自己新建的（wifinet1，没有 default_radio1），信道、功率不能被写回默认（AX6 2026-12-29 遇到）
+python3 - "$FAKE_UCI_STATE" <<'PYEOF'
+import json, sys
+state = {
+    "committed": {
+        "wireless.radio0.type": "mac80211",
+        "wireless.radio0.channel": "36",
+        "wireless.default_radio0.device": "radio0",
+        "wireless.default_radio0.ssid": "Mine5G",
+        "wireless.default_radio0.encryption": "sae-mixed",
+        "wireless.radio1.type": "mac80211",
+        "wireless.radio1.channel": "11",
+        "wireless.radio1.txpower": "18",
+        "wireless.wifinet1.device": "radio1",
+        "wireless.wifinet1.ssid": "Mine",
+        "wireless.wifinet1.encryption": "psk2",
+    },
+    "staged": {},
+}
+with open(sys.argv[1], "w", encoding="utf-8") as fh:
+    json.dump(state, fh)
+PYEOF
+: >"$FAKE_UCI_LOG"
+cp "$FAKE_UCI_STATE" "$WORK/before.json"
+printf 'redmi,ax6-stock\n' >"$WORK/ax6"
+PATH="$STUB_BIN:$PATH" BOARD_NAME_FILE="$WORK/ax6" BOARD_JSON_FILE="$BOARD_JSON" sh "$WORK/ordinary-helper.sh"
+python3 - "$WORK/before.json" "$FAKE_UCI_STATE" <<'PYEOF'
+import json, sys
+before, after = (json.load(open(p, encoding="utf-8")) for p in sys.argv[1:])
+assert after == before, after
+PYEOF
+echo "PASS: 自己新建的 Wi-Fi 升级后信道、功率不变"

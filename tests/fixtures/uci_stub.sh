@@ -55,6 +55,11 @@ if cmd == "get":
     if val is None:
         sys.exit(1)
     print(val)
+elif cmd == "show":
+    merged = {**state["committed"], **state["staged"]}
+    for key, val in sorted(merged.items()):
+        if val is not None and key.startswith(args[1] + "."):
+            print(f"{key}='{val}'")
 elif cmd == "set":
     apply_op(state, "set " + args[1])
     save_state(state)
