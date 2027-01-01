@@ -109,8 +109,16 @@ age=$(( $(date +%s) - $(date -r "$WORK/root/usr/lib/opkg/status" +%s) ))
 grep -q 'vantage.css?v=1.4.1-1797950000"' "$vt/header.ut" && grep -q 'menu-vantage.js?v=1.4.1-1797950000"' "$vt/header.ut" || { echo "FAIL: 主题样式的版本号没接上编译时间" >&2; cat "$vt/header.ut" >&2; exit 1; }
 grep -qx '<link rel="stylesheet" href="{{ media }}/vantage.css?v=1.4.1-1797950000">' "$vt/sysauth.ut" || { echo "FAIL: 已有的编译时间没换成新的" >&2; cat "$vt/sysauth.ut" >&2; exit 1; }
 [[ ! -e "$WORK/root/lib/apk/db/installed" ]] || { echo "FAIL: 没有 apk 的固件上不该新建 apk 清单" >&2; exit 1; }
+
+# 预编译过的主题模板是 ucode 字节码（头一个字节 0x1b），busybox sed 按行重写会把二进制改坏，
+# 刷完机 LuCI 报 “Unable to compile … as ucode template”：这种文件必须一个字节都不动。
+printf '\033ucb\002\000\000\000<link href="vantage.css?v=1.4.1">\000\000' >"$vt/footer.ut"
+cp "$vt/footer.ut" "$WORK/footer.ut.orig"
+sh "$WORK/stamp.sh" || { echo "FAIL: 995_build_stamp 处理字节码模板时出错" >&2; exit 1; }
+cmp -s "$WORK/footer.ut.orig" "$vt/footer.ut" || { echo "FAIL: 预编译成字节码的主题模板被 sed 改坏了" >&2; exit 1; }
+
 if add_build_stamp "$WORK/nowhere" 1 2>/dev/null; then echo "FAIL: 编译目录不对时应该报错" >&2; exit 1; fi
-echo "PASS: 编译时间写进 os-release，软件包清单时间刷新，主题样式版本号接上编译时间，没有 apk 时不乱建文件"
+echo "PASS: 编译时间写进 os-release，软件包清单时间刷新，主题样式版本号接上编译时间，字节码模板不碰，没有 apk 时不乱建文件"
 
 # 在线设备：IPv6 收进“IPv6 (n)”，点开的重画后还开着，表头改成“IP地址”；改完的脚本语法没坏。
 onl="$WORK/onliner/luasrc/view/onliner"

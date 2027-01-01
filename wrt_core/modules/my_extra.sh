@@ -154,9 +154,14 @@ sed -i 's/^OPENWRT_BUILD_DATE=.*/OPENWRT_BUILD_DATE="$epoch"/' /usr/lib/os-relea
 for db in /usr/lib/opkg/status /lib/apk/db/installed; do
 	[ -f "\$db" ] && touch "\$db"
 done
-# Vantage 主题自己的样式和脚本带的是主题版本号（vantage.css?v=1.4.1），版本没变浏览器就一直用旧缓存：接上编译时间
+# Vantage 主题自己的样式和脚本带的是主题版本号（vantage.css?v=1.4.1），版本没变浏览器就一直用旧缓存：接上编译时间。
+# 固件里的模板可能已经被预编译成 ucode 字节码（文件头 0x1b = ESC），busybox sed 按行重写会把这种二进制改坏，
+# 刷完机 LuCI 直接报 “Unable to compile … as ucode template”（2026-12-29 的 M2 不带 Wi-Fi 版就是这么崩的）：字节码一律跳过。
 for t in /usr/share/ucode/luci/template/themes/vantage/*.ut; do
-	[ -f "\$t" ] && sed -i -E 's/(\.(css|js)\?v=[0-9][0-9A-Za-z.]*)(-[0-9]+)?"/\1-$epoch"/g' "\$t"
+	[ -f "\$t" ] || continue
+	[ "\$(head -c 1 "\$t" | od -An -tx1 | tr -d ' \n')" = "1b" ] && continue
+	grep -q '\.\(css\|js\)?v=[0-9]' "\$t" || continue
+	sed -i -E 's/(\.(css|js)\?v=[0-9][0-9A-Za-z.]*)(-[0-9]+)?"/\1-$epoch"/g' "\$t"
 done
 exit 0
 STAMP
