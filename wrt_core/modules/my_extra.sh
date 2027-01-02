@@ -138,8 +138,8 @@ fix_onliner_ipv6() {
 
 # 刷机后第一次开机：把真正的编译时间写进系统信息（OPENWRT_BUILD_DATE，后台和 Vantage 显示的“编译日期”），
 # 再把软件包清单的时间改成现在。OpenWrt 编出来的文件时间都是源码最后一次提交的时间，同一份源码哪天编都一样，
-# 而 LuCI 给界面文件加的版本号（luci.js?v=…）就是“LuCI 版本 + 软件包清单的时间”，不改的话刷了新固件浏览器还用旧的缓存；
-# Vantage 主题模板里的 vantage.css?v=主题版本 也一样，接上编译时间。
+# 而 LuCI 给界面文件加的版本号（luci.js?v=…）就是“LuCI 版本 + 软件包清单的时间”，不改的话刷了新固件浏览器还用旧的缓存。
+# 主题模板不碰（见脚本里那段注释：模板是预编译的字节码，改不得）。
 # uci-defaults 每次刷机后跑一次，跑完自己删掉。
 add_build_stamp() {
     local build_dir="$1" epoch="${2:-$(date +%s)}"
@@ -154,15 +154,10 @@ sed -i 's/^OPENWRT_BUILD_DATE=.*/OPENWRT_BUILD_DATE="$epoch"/' /usr/lib/os-relea
 for db in /usr/lib/opkg/status /lib/apk/db/installed; do
 	[ -f "\$db" ] && touch "\$db"
 done
-# Vantage 主题自己的样式和脚本带的是主题版本号（vantage.css?v=1.4.1），版本没变浏览器就一直用旧缓存：接上编译时间。
-# 固件里的模板可能已经被预编译成 ucode 字节码（文件头 0x1b = ESC），busybox sed 按行重写会把这种二进制改坏，
-# 刷完机 LuCI 直接报 “Unable to compile … as ucode template”（2026-12-29 的 M2 不带 Wi-Fi 版就是这么崩的）：字节码一律跳过。
-for t in /usr/share/ucode/luci/template/themes/vantage/*.ut; do
-	[ -f "\$t" ] || continue
-	[ "\$(head -c 1 "\$t" | od -An -tx1 | tr -d ' \n')" = "1b" ] && continue
-	grep -q '\.\(css\|js\)?v=[0-9]' "\$t" || continue
-	sed -i -E 's/(\.(css|js)\?v=[0-9][0-9A-Za-z.]*)(-[0-9]+)?"/\1-$epoch"/g' "\$t"
-done
+# Vantage 主题的模板一律不动：luci.mk 的 LUCI_UTMIN 会把 themes/vantage/*.ut 预编译成 ucode 字节码（文件头 0x1b），
+# busybox sed 按行重写这种二进制会把它改坏，刷完机 LuCI 直接报 “Unable to compile … as ucode template”。
+# 2026-12-29 和 2027-01-02 两版 M2 都这么崩过；第二次是因为字节码里本来就有 “?v=1.5.1” 这段文本，
+# 用“文件里有 ?v= 才改”当判断条件照样会放行。模板里的 ?v=<主题版本> 是编译时写进去的，这里一个字节都不用改。
 exit 0
 STAMP
     chmod 0544 "$f"

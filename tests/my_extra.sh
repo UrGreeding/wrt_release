@@ -96,8 +96,11 @@ stamp="$bd/package/base-files/files/etc/uci-defaults/995_build_stamp"
 printf 'NAME="LibWrt"\nOPENWRT_BUILD_DATE="1797347403"\nOPENWRT_ARCH="aarch64"\n' >"$WORK/root/usr/lib/os-release"
 echo 'Package: x' >"$WORK/root/usr/lib/opkg/status"
 vt="$WORK/root/usr/share/ucode/luci/template/themes/vantage"; mkdir -p "$vt"
+# 源码形态的模板（文本）
 printf '<link rel="stylesheet" href="{{ media }}/vantage.css?v=1.4.1">\n<script src="{{ resource }}/menu-vantage.js?v=1.4.1"></script>\n' >"$vt/header.ut"
-printf '<link rel="stylesheet" href="{{ media }}/vantage.css?v=1.4.1-1700000000">\n' >"$vt/sysauth.ut"
+# 固件里真实的模板是 luci.mk 预编译出来的 ucode 字节码（头一个字节 0x1b），里面同样带着 “?v=1.4.1” 这段文本
+printf '\033ucb\002\000\000\000<link href="vantage.css?v=1.4.1">\000\000' >"$vt/footer.ut"
+mkdir -p "$WORK/before"; cp "$vt"/*.ut "$WORK/before/"
 touch -d '2026-12-15 15:10:03' "$WORK/root/usr/lib/opkg/status"
 # 在一个假的根目录里跑：把脚本里的绝对路径换成假根目录下的
 sed "s#/usr/lib/#$WORK/root/usr/lib/#g; s#/lib/apk/#$WORK/root/lib/apk/#g; s#/usr/share/ucode/#$WORK/root/usr/share/ucode/#g" "$stamp" >"$WORK/stamp.sh"
@@ -106,19 +109,14 @@ grep -qx 'OPENWRT_BUILD_DATE="1797950000"' "$WORK/root/usr/lib/os-release" || { 
 grep -qx 'OPENWRT_ARCH="aarch64"' "$WORK/root/usr/lib/os-release" || { echo "FAIL: os-release 其他内容被改了" >&2; exit 1; }
 age=$(( $(date +%s) - $(date -r "$WORK/root/usr/lib/opkg/status" +%s) ))
 (( age >= 0 && age < 60 )) || { echo "FAIL: 软件包清单的时间没刷新" >&2; exit 1; }
-grep -q 'vantage.css?v=1.4.1-1797950000"' "$vt/header.ut" && grep -q 'menu-vantage.js?v=1.4.1-1797950000"' "$vt/header.ut" || { echo "FAIL: 主题样式的版本号没接上编译时间" >&2; cat "$vt/header.ut" >&2; exit 1; }
-grep -qx '<link rel="stylesheet" href="{{ media }}/vantage.css?v=1.4.1-1797950000">' "$vt/sysauth.ut" || { echo "FAIL: 已有的编译时间没换成新的" >&2; cat "$vt/sysauth.ut" >&2; exit 1; }
+# 主题模板一个字节都不能动：文本模板改了会跟字节码对不上，字节码被 busybox sed 重写会直接报废（刷完 LuCI 起不来）。
+for f in header.ut footer.ut; do
+    cmp -s "$WORK/before/$f" "$vt/$f" || { echo "FAIL: 主题模板 $f 被开机脚本改了" >&2; exit 1; }
+done
 [[ ! -e "$WORK/root/lib/apk/db/installed" ]] || { echo "FAIL: 没有 apk 的固件上不该新建 apk 清单" >&2; exit 1; }
 
-# 预编译过的主题模板是 ucode 字节码（头一个字节 0x1b），busybox sed 按行重写会把二进制改坏，
-# 刷完机 LuCI 报 “Unable to compile … as ucode template”：这种文件必须一个字节都不动。
-printf '\033ucb\002\000\000\000<link href="vantage.css?v=1.4.1">\000\000' >"$vt/footer.ut"
-cp "$vt/footer.ut" "$WORK/footer.ut.orig"
-sh "$WORK/stamp.sh" || { echo "FAIL: 995_build_stamp 处理字节码模板时出错" >&2; exit 1; }
-cmp -s "$WORK/footer.ut.orig" "$vt/footer.ut" || { echo "FAIL: 预编译成字节码的主题模板被 sed 改坏了" >&2; exit 1; }
-
 if add_build_stamp "$WORK/nowhere" 1 2>/dev/null; then echo "FAIL: 编译目录不对时应该报错" >&2; exit 1; fi
-echo "PASS: 编译时间写进 os-release，软件包清单时间刷新，主题样式版本号接上编译时间，字节码模板不碰，没有 apk 时不乱建文件"
+echo "PASS: 编译时间写进 os-release，软件包清单时间刷新，主题模板（文本/字节码）一个字节不动，没有 apk 时不乱建文件"
 
 # 在线设备：IPv6 收进“IPv6 (n)”，点开的重画后还开着，表头改成“IP地址”；改完的脚本语法没坏。
 onl="$WORK/onliner/luasrc/view/onliner"
